@@ -1,0 +1,27 @@
+# Template only. The real config.toml lives in your user config dir:
+#   Windows: %APPDATA%\bits-autologin\config.toml
+#   macOS:   ~/Library/Application Support/bits-autologin/config.toml
+#   Linux:   ~/.config/bits-autologin/config.toml
+# The password is NEVER stored here. It lives in the OS keychain.
+
+[network]
+ssids = ["BITS-STUDENT", "BITS-STAFF", "BITS-WIFI"]   # empty list = run on any network
+check_interval_seconds = 90
+
+[portal]
+# "form": load login_page_url, copy the form's hidden fields (FortiGate "magic"), submit.
+# "post": static request to login_url with extra_fields (e.g. Sophos login.xml).
+mode = "form"
+login_page_url = "http://fw.bits-pilani.ac.in:1000/login?"   # BITS Pilani FortiGate
+login_url = ""                 # only for mode = "post"; from DevTools
+method = "POST"
+username_field = "username"
+password_field = "password"
+extra_fields = {}              # extra static fields the portal expects
+add_timestamp_field = ""       # name of a ms-timestamp field, "" if not needed
+success_markers = ["keepalive"]           # FortiGate redirects to /keepalive? on success
+failure_markers = ["Authentication failed", "Invalid"]
+verify_tls = false             # campus portals often use self-signed certs
+
+[account]
+username = ""                  # BITS ID; filled in by `setup`

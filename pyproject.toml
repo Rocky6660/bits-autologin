@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bits-autologin"
+version = "0.1.0"
+description = "Silent auto re-login for the BITS Pilani campus WiFi captive portal"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = [
+    "requests>=2.28",
+    "keyring>=24",
+    "tomli>=2.0; python_version < '3.11'",
+]
+
+[project.scripts]
+bits-autologin = "bits_autologin.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+bits_autologin = ["templates/*"]
