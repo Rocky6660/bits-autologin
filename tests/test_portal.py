@@ -110,6 +110,9 @@ class TestDaemon(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.env = mock.patch.dict(os.environ, {"BITS_AUTOLOGIN_HOME": self.tmp.name})
         self.env.start()
+        n = mock.patch("bits_autologin.notify.send")
+        self.notify = n.start()
+        self.addCleanup(n.stop)
 
     def tearDown(self):
         for h in list(daemon.log.handlers):
@@ -146,6 +149,7 @@ class TestDaemon(unittest.TestCase):
         lg.assert_called_once()
         self.assertNotIn("2099X9PS9999P", msg)  # username masked
         self.assertIsNotNone(daemon.load_state()["last_login"])
+        self.notify.assert_called_once()
 
     def test_login_fails(self):
         _, ok, _ = self._check(online_seq=(False, False), login=(False, "Authentication failed"))

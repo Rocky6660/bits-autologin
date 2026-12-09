@@ -8,7 +8,7 @@ import time
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
 
-from . import config, creds, network, portal
+from . import config, creds, network, notify, portal
 
 MAX_FAILS = 3
 BACKOFF_SECONDS = 600
@@ -86,6 +86,8 @@ def check_once(cfg: dict, force: bool = False) -> tuple[str, bool]:
     _event(ssid, online, "login", result)
     if ok:
         _save_state(last_login=datetime.now().isoformat(timespec="seconds"), last_error=None)
+        if not online and cfg["network"].get("notify", True):
+            notify.send("BITS WiFi: logged back in", f"Session had expired on {ssid or 'WiFi'}. You're online again.")
     else:
         _save_state(last_error=f"{datetime.now():%Y-%m-%d %H:%M} {why}")
     return result, ok
@@ -107,6 +109,8 @@ def run_forever() -> None:
         fails = 0 if ok else fails + 1
         if fails >= MAX_FAILS:
             log.info("- | - | backoff | %d failures, waiting %ds", fails, BACKOFF_SECONDS)
+            if cfg["network"].get("notify", True):
+                notify.send("BITS WiFi: auto-login failing", f"{msg}. Retrying in 10 min; check `status`.")
             fails = 0
             time.sleep(BACKOFF_SECONDS)
             continue

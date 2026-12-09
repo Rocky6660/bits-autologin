@@ -2,7 +2,7 @@
 
 Silent auto re-login for the **BITS Pilani campus WiFi** captive portal.
 
-The campus firewall ends your session every ~4 hours and makes you log in again. This tool notices within ~5 seconds and logs you back in in the background, usually before you notice the drop. You enter your password **once**, at setup, and it goes into your OS keychain. Nothing else stores it.
+The campus firewall ends your session every ~4 hours and makes you log in again. This tool notices within ~2 seconds, logs you back in, and shows a desktop notification. You enter your password **once**, at setup, and it goes into your OS keychain. Nothing else stores it.
 
 - Windows and macOS (Linux: `run` works, no auto-start installer yet)
 - No UI. Starts at logon, on unlock, on wake and when the network changes
@@ -59,14 +59,16 @@ macOS `~/Library/Application\ Support/bits-autologin/venv/bin/python -m bits_aut
 
 ## How it works
 
-Every 5 s (a tiny HTTP request), and on logon, unlock, wake and network change:
+Every 2 s (a tiny HTTP request), and on logon, unlock, wake and network change:
 
 1. Is the WiFi SSID one of `BITS-STUDENT`, `BITS-STAFF`, `BITS-WIFI`? If not, do nothing.
 2. `GET http://connectivitycheck.gstatic.com/generate_204`. A `204` means online, so do nothing.
 3. Otherwise load the portal login page, copy its hidden form fields (FortiGate's per-session `magic` token), add your username and password, and submit.
 4. Check connectivity again and log the result.
 
-After 3 failed logins in a row it waits 10 minutes, so your account doesn't get locked.
+After 3 failed logins in a row it waits 10 minutes, so your account doesn't get locked, and it notifies you.
+
+You get a desktop notification each time it logs you back in (turn it off with `notify = false` under `[network]`). Routine checks aren't logged; `status` shows a heartbeat ("last check 1s ago") so you can see it's alive. It runs as an OS background task, independent of any terminal or app.
 
 **Why `curl`?** The Pilani FortiGate silently drops HTTPS connections from Python's OpenSSL but answers the OS's own TLS stack. Portal requests therefore go through the system `curl` (built into Windows 10+ and macOS). The form body, including the password, goes to curl through stdin, never as a command-line argument. If `curl` is missing, it falls back to Python `requests`.
 
@@ -80,7 +82,7 @@ After 3 failed logins in a row it waits 10 minutes, so your account doesn't get 
 See [`config.example.toml`](config.example.toml) for every option. The usual edits:
 
 - `network.ssids`: add your hostel's SSID if it's different (an empty list means "any network")
-- `network.check_interval_seconds`
+- `network.check_interval_seconds` (default 2), `network.notify`
 
 Changes apply on the next check, with no restart needed.
 
