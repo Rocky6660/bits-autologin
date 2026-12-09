@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import sys
+import time
 
 from . import config, creds, daemon, network, scheduler
 
@@ -61,6 +62,13 @@ def cmd_status(args) -> int:
     print(f"Account:    {config.mask(user)} (password in keychain: {'yes' if user and creds.get_password(user) else 'no'})")
     print(f"SSID:       {ssid or '(none)'} ({'campus' if network.ssid_matches(ssid, cfg['network']['ssids']) else 'not campus'})")
     print(f"Online:     {'yes' if online else 'no'}" + (f" (redirected to {redirect})" if redirect else ""))
+    hb = st.get("heartbeat")
+    if hb:
+        age = int(time.time() - hb)
+        alive = age <= 3 * st.get("interval", 5) + 10
+        print(f"Background: {'RUNNING' if alive else 'NOT RUNNING?'} (last check {age}s ago: {st.get('heartbeat_msg')})")
+    else:
+        print("Background: never ran (run `install`)")
     print(f"Last login: {st.get('last_login') or '-'}")
     print(f"Last error: {st.get('last_error') or '-'}")
     lf = daemon.log_file()

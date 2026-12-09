@@ -102,7 +102,8 @@ def run_forever() -> None:
             msg, ok = check_once(cfg)
         except Exception as e:  # never die; the scheduler would just restart us anyway
             log.exception("- | - | error | %s", type(e).__name__)
-            ok = False
+            msg, ok = f"error: {type(e).__name__}", False
+        _save_state(heartbeat=time.time(), heartbeat_msg=msg, interval=interval)  # read by `status`
         fails = 0 if ok else fails + 1
         if fails >= MAX_FAILS:
             log.info("- | - | backoff | %d failures, waiting %ds", fails, BACKOFF_SECONDS)
