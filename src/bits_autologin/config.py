@@ -72,8 +72,8 @@ def load() -> dict:
     p = config_path()
     if not p.exists():
         return copy.deepcopy(DEFAULTS)
-    with p.open("rb") as f:
-        return _merge(DEFAULTS, tomllib.load(f))
+    # utf-8-sig: tolerate the BOM that Notepad / PowerShell 5 add when saving
+    return _merge(DEFAULTS, tomllib.loads(p.read_text(encoding="utf-8-sig")))
 
 
 def _val(v) -> str:
