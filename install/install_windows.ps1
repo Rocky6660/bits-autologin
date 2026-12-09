@@ -34,7 +34,15 @@ if (-not (Test-Path $py)) {
     & $base @pre -m venv $venv
 }
 Write-Host "Installing dependencies ..."
-& $py -m pip install --quiet --disable-pip-version-check --upgrade $repo
+# Build from a short path: setuptools builds inside the source tree, which breaks
+# when the repo sits deep enough to hit Windows' 260-char path limit.
+$stage = Join-Path $home_ "src"
+if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+New-Item -ItemType Directory -Force $stage | Out-Null
+foreach ($item in "pyproject.toml", "README.md", "LICENSE", "src") {
+    Copy-Item -Recurse (Join-Path $repo $item) $stage
+}
+& $py -m pip install --quiet --disable-pip-version-check --upgrade $stage
 if ($LASTEXITCODE -ne 0) { Write-Host "pip install failed." -ForegroundColor Red; exit 1 }
 
 # 3. Credentials (interactive, hidden prompt; password -> Credential Manager only)
