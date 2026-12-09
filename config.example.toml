@@ -6,7 +6,7 @@
 
 [network]
 ssids = ["BITS-STUDENT", "BITS-STAFF", "BITS-WIFI"]   # empty list = run on any network
-check_interval_seconds = 90
+check_interval_seconds = 5     # a 204 check is a tiny request; 5 s means ~5 s downtime
 
 [portal]
 # "form": load login_page_url, copy the form's hidden fields (FortiGate "magic"), submit.

@@ -62,7 +62,7 @@ def ssid_matches(ssid: str | None, wanted: list[str]) -> bool:
     return ssid is not None and ssid.casefold() in {w.casefold() for w in wanted}
 
 
-def check_online(timeout: float = 5.0) -> tuple[bool, str | None]:
+def check_online(timeout: float = 3.0) -> tuple[bool, str | None]:
     """Return (online, portal_redirect_url_or_None)."""
     try:
         r = requests.get(CHECK_URL, timeout=timeout, allow_redirects=False)

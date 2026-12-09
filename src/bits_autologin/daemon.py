@@ -63,8 +63,7 @@ def check_once(cfg: dict, force: bool = False) -> tuple[str, bool]:
 
     online, redirect = network.check_online()
     if online and not force:
-        _event(ssid, True, "none", "ok")
-        return "online, nothing to do", True
+        return "online, nothing to do", True  # not logged: every 5 s would flood the log
 
     user = cfg["account"]["username"]
     pw = creds.get_password(user) if user else None
@@ -75,11 +74,11 @@ def check_once(cfg: dict, force: bool = False) -> tuple[str, bool]:
 
     ok, why = portal.login(cfg, user, pw, redirect)
     del pw
-    for _ in range(3):  # the firewall can take a moment to open up
+    for _ in range(6):  # the firewall can take a moment to open up
         now_online, _ = network.check_online()
         if now_online:
             break
-        time.sleep(2)
+        time.sleep(0.5)
     # Was offline: the real test is whether we're online now. Was already online (forced
     # test): connectivity proves nothing, so trust the portal's response markers.
     ok = ok and now_online if online else now_online
@@ -98,7 +97,7 @@ def run_forever() -> None:
     fails = 0
     while True:
         cfg = config.load()  # re-read so config edits apply without a restart
-        interval = max(30, int(cfg["network"]["check_interval_seconds"]))
+        interval = max(2, int(cfg["network"]["check_interval_seconds"]))
         try:
             msg, ok = check_once(cfg)
         except Exception as e:  # never die; the scheduler would just restart us anyway
@@ -114,6 +113,6 @@ def run_forever() -> None:
         start = time.time()
         while time.time() - start < interval:
             before = time.time()
-            time.sleep(5)
-            if time.time() - before > 30:
+            time.sleep(1)
+            if time.time() - before > 10:
                 break

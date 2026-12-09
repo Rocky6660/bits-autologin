@@ -17,7 +17,7 @@ APP = "bits-autologin"
 DEFAULTS: dict = {
     "network": {
         "ssids": ["BITS-STUDENT", "BITS-STAFF", "BITS-WIFI"],
-        "check_interval_seconds": 90,
+        "check_interval_seconds": 5,
     },
     "portal": {
         "mode": "form",

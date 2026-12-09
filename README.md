@@ -2,7 +2,7 @@
 
 Silent auto re-login for the **BITS Pilani campus WiFi** captive portal.
 
-The campus firewall ends your session every ~4 hours and makes you log in again. This tool notices within a minute or two and logs you back in in the background. You enter your password **once**, at setup, and it goes into your OS keychain. Nothing else stores it.
+The campus firewall ends your session every ~4 hours and makes you log in again. This tool notices within ~5 seconds and logs you back in in the background, usually before you notice the drop. You enter your password **once**, at setup, and it goes into your OS keychain. Nothing else stores it.
 
 - Windows and macOS (Linux: `run` works, no auto-start installer yet)
 - No UI. Starts at logon, on unlock, on wake and when the network changes
@@ -59,7 +59,7 @@ macOS `~/Library/Application\ Support/bits-autologin/venv/bin/python -m bits_aut
 
 ## How it works
 
-Every 90 s, and on logon, unlock, wake and network change:
+Every 5 s (a tiny HTTP request), and on logon, unlock, wake and network change:
 
 1. Is the WiFi SSID one of `BITS-STUDENT`, `BITS-STAFF`, `BITS-WIFI`? If not, do nothing.
 2. `GET http://connectivitycheck.gstatic.com/generate_204`. A `204` means online, so do nothing.
