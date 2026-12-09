@@ -29,6 +29,9 @@ def cmd_setup(args) -> int:
         print("Empty or not matching, try again.")
     creds.set_password(username, pw)
     del pw
+    old = cfg["account"]["username"]
+    if old and old != username:
+        creds.delete_password(old)  # don't leave the old ID's password in the keychain
     cfg["account"]["username"] = username
     path = config.save(cfg)
     print(f"Password saved to the OS keychain for {config.mask(username)}.")
