@@ -111,6 +111,12 @@ A rotating log (1 MB × 3) at `%APPDATA%\bits-autologin\logs\bits-autologin.log`
 
 The password and request bodies are never logged, and the BITS ID is masked.
 
+Every single check also goes to `bits-autologin-checks.log` in the same folder (one line per second, about the last 8 hours), so you can watch it working live:
+
+```powershell
+Get-Content "$env:APPDATAits-autologin\logsits-autologin-checks.log" -Wait -Tail 20
+```
+
 ## Security
 
 - The password is stored **only** in the OS keychain (`keyring`, service `bits-autologin`). It never goes in config, logs, env vars or CLI arguments.

@@ -152,9 +152,10 @@ class TestDaemon(unittest.TestCase):
         self.addCleanup(n.stop)
 
     def tearDown(self):
-        for h in list(daemon.log.handlers):
-            h.close()
-            daemon.log.removeHandler(h)
+        for lg in (daemon.log, daemon.check_log):
+            for h in list(lg.handlers):
+                h.close()
+                lg.removeHandler(h)
         self.env.stop()
         self.tmp.cleanup()
 

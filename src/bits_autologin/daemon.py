@@ -13,10 +13,17 @@ from . import config, creds, network, notify, portal
 MAX_FAILS = 3
 BACKOFF_SECONDS = 600
 log = logging.getLogger("bits_autologin")
+# One line per check (every second). Kept apart from the event log so routine checks
+# don't push logins/failures out of it; 2 x 1 MB keeps roughly the last 8 hours.
+check_log = logging.getLogger("bits_autologin_checks")
 
 
 def log_file():
     return config.log_dir() / "bits-autologin.log"
+
+
+def checks_file():
+    return config.log_dir() / "bits-autologin-checks.log"
 
 
 def setup_logging() -> None:
@@ -28,6 +35,11 @@ def setup_logging() -> None:
     h.setFormatter(logging.Formatter("%(asctime)s | %(message)s", "%Y-%m-%d %H:%M:%S"))
     log.addHandler(h)
     log.setLevel(logging.INFO)
+    c = RotatingFileHandler(checks_file(), maxBytes=1_000_000, backupCount=1, encoding="utf-8")
+    c.setFormatter(logging.Formatter("%(asctime)s.%(msecs)03d | %(message)s", "%Y-%m-%d %H:%M:%S"))
+    check_log.addHandler(c)
+    check_log.setLevel(logging.INFO)
+    check_log.propagate = False
 
 
 def _state_path():
@@ -130,6 +142,7 @@ def run_forever() -> None:
             log.exception("- | - | error | %s", type(e).__name__)
             msg, ok, strike = f"error: {type(e).__name__}", False, False
         _save_state(heartbeat=time.time(), heartbeat_msg=msg, interval=interval)  # read by `status`
+        check_log.info("%s", msg)
         if ok:
             strikes = 0
         elif strike:
