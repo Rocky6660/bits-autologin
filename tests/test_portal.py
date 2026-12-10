@@ -172,6 +172,29 @@ class TestDaemon(unittest.TestCase):
             msg, ok, self.strike = daemon.check_once(c)
         return msg, ok, lg
 
+    def test_wifi_off_rejoins_campus_network(self):
+        daemon._last_reconnect = 0.0
+        c = cfg()
+        with mock.patch("sys.platform", "win32"), \
+             mock.patch("bits_autologin.network.current_ssid", return_value=None), \
+             mock.patch("bits_autologin.network.connect_wifi") as cw, \
+             mock.patch("bits_autologin.portal.login") as lg:
+            msg, ok, strike = daemon.check_once(c)
+        cw.assert_called_once_with(c["network"]["ssids"][0])
+        lg.assert_not_called()  # portal login happens on the next tick, once WiFi is back
+        self.assertFalse(ok)
+        self.assertFalse(strike)
+        self.assertIn("rejoining", msg)
+
+    def test_rejoins_last_campus_ssid(self):
+        daemon._last_reconnect = 0.0
+        daemon._save_state(last_campus_ssid="BITS-STAFF")
+        with mock.patch("sys.platform", "win32"), \
+             mock.patch("bits_autologin.network.current_ssid", return_value=None), \
+             mock.patch("bits_autologin.network.connect_wifi") as cw:
+            daemon.check_once(cfg())
+        cw.assert_called_once_with("BITS-STAFF")
+
     def test_off_campus(self):
         msg, ok, lg = self._check(ssid="Home")
         self.assertTrue(ok)
@@ -219,13 +242,10 @@ class TestDaemon(unittest.TestCase):
         lg.assert_not_called()
 
     def test_backoff(self):
-        sleeps = []
-
         class Stop(Exception):
             pass
 
         def fake_sleep(s):
-            sleeps.append(s)
             if s == daemon.BACKOFF_SECONDS:
                 raise Stop
 

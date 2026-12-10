@@ -95,7 +95,7 @@ def cmd_uninstall(args) -> int:
     return 0 if ok else 1
 
 
-def main(argv=None) -> int:
+def main() -> int:
     p = argparse.ArgumentParser(prog="bits-autologin")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("setup", help="store BITS ID + password (keychain) and write config")
@@ -106,7 +106,7 @@ def main(argv=None) -> int:
     sub.add_parser("status", help="show SSID, online state, last login, last error")
     sub.add_parser("install", help="register the background task for this OS")
     sub.add_parser("uninstall", help="remove the background task and the keychain entry")
-    args = p.parse_args(argv)
+    args = p.parse_args()
     handlers = {"setup": cmd_setup, "once": cmd_once, "run": cmd_run, "status": cmd_status,
                 "install": cmd_install, "uninstall": cmd_uninstall}
     return handlers[args.cmd](args)

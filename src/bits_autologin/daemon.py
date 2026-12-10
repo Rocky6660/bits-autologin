@@ -39,7 +39,6 @@ def setup_logging() -> None:
     c.setFormatter(logging.Formatter("%(asctime)s.%(msecs)03d | %(message)s", "%Y-%m-%d %H:%M:%S"))
     check_log.addHandler(c)
     check_log.setLevel(logging.INFO)
-    check_log.propagate = False
 
 
 def _state_path():
@@ -66,6 +65,8 @@ def _event(ssid, online, action, result) -> None:
 
 
 VERIFY_SECONDS = 10  # how long to wait for the firewall to open after the portal accepts us
+RECONNECT_EVERY = 3  # seconds between "rejoin the WiFi" requests while disconnected
+_last_reconnect = 0.0
 
 
 def _is_rejection(why: str) -> bool:
@@ -81,11 +82,24 @@ def check_once(cfg: dict, force: bool = False) -> tuple[str, bool, bool]:
     the firewall hasn't opened up for yet, or an unreachable portal, is not a strike:
     the loop simply retries quickly. `force` logs in even if online (installer test).
     """
+    global _last_reconnect
     ssid = network.current_ssid()
     wanted = cfg["network"]["ssids"]
+    # WiFi not connected at all (not just "on another network"): rejoin the campus network.
+    # Skipped on macOS, where "no SSID" can also mean the name is merely hidden from us.
+    if ssid is None and not force and sys.platform != "darwin" and cfg["network"].get("reconnect_wifi", True):
+        target = load_state().get("last_campus_ssid") or (wanted[0] if wanted else None)
+        if target:
+            if time.time() - _last_reconnect >= RECONNECT_EVERY:
+                _last_reconnect = time.time()
+                network.connect_wifi(target)
+                _event(None, False, "wifi", f"disconnected, asking Windows to rejoin {target}")
+            return f"WiFi disconnected, rejoining {target}", False, False
     on_campus = network.ssid_matches(ssid, wanted) or (ssid is None and sys.platform == "darwin")
     if not on_campus and not force:
         return f"not on campus WiFi (SSID: {ssid or 'none'})", True, False
+    if ssid and load_state().get("last_campus_ssid") != ssid:
+        _save_state(last_campus_ssid=ssid)  # remembered so a dropped connection rejoins it
 
     online, redirect = network.check_online()
     if online and not force:
@@ -101,17 +115,15 @@ def check_once(cfg: dict, force: bool = False) -> tuple[str, bool, bool]:
     t0 = time.monotonic()
     accepted, why = portal.login(cfg, user, pw, redirect)
     del pw
-    now_online = online
-    if accepted or not online:
-        deadline = time.time() + (VERIFY_SECONDS if accepted else 1)
+    now_online = False
+    if accepted:
+        deadline = time.time() + VERIFY_SECONDS
         while True:  # the firewall can take a few seconds to open after a login
             now_online, _ = network.check_online()
             if now_online or time.time() >= deadline:
                 break
             time.sleep(0.5)
-    # Was offline: the real test is whether we're online now. Was already online (forced
-    # test): connectivity proves nothing, so trust the portal's response.
-    ok = accepted and now_online if online else now_online
+    ok = accepted and now_online
     strike = not accepted and _is_rejection(why)
     if ok:
         result = f"success in {time.monotonic() - t0:.1f}s ({why}) as {config.mask(user)}"

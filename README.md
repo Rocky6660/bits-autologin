@@ -84,7 +84,7 @@ You get a desktop notification each time it logs you back in (turn it off with `
 See [`config.example.toml`](config.example.toml) for every option. The usual edits:
 
 - `network.ssids`: add your hostel's SSID if it's different (an empty list means "any network")
-- `network.check_interval_seconds` (default 1), `network.notify`
+- `network.check_interval_seconds` (default 1), `network.notify`, `network.reconnect_wifi` (default on: if WiFi disconnects entirely, it rejoins the campus network by itself; Windows/Linux)
 
 Changes apply on the next check, with no restart needed.
 

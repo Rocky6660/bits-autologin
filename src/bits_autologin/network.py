@@ -17,7 +17,7 @@ def _run(cmd: list[str]) -> str:
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=10,
                            encoding="utf-8", errors="replace", **kw)
-        return r.stdout or ""
+        return r.stdout
     except (OSError, subprocess.SubprocessError):
         return ""
 
@@ -54,6 +54,14 @@ def current_ssid() -> str | None:
         return (parse_networksetup(_run(["networksetup", "-getairportnetwork", "en0"]))
                 or parse_ipconfig_summary(_run(["ipconfig", "getsummary", "en0"])))
     return parse_nmcli(_run(["nmcli", "-t", "-f", "active,ssid", "dev", "wifi"]))
+
+
+def connect_wifi(ssid: str) -> None:
+    """Ask the OS to join a saved WiFi network. Windows and Linux only; best effort."""
+    if sys.platform == "win32":
+        _run(["netsh", "wlan", "connect", f"name={ssid}"])
+    elif sys.platform.startswith("linux"):
+        _run(["nmcli", "connection", "up", "id", ssid])
 
 
 def ssid_matches(ssid: str | None, wanted: list[str]) -> bool:

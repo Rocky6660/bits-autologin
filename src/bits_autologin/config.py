@@ -9,7 +9,7 @@ from pathlib import Path
 
 if sys.version_info >= (3, 11):
     import tomllib
-else:  # pragma: no cover
+else:
     import tomli as tomllib
 
 APP = "bits-autologin"
@@ -19,6 +19,7 @@ DEFAULTS: dict = {
         "ssids": ["BITS-STUDENT", "BITS-STAFF", "BITS-WIFI"],
         "check_interval_seconds": 1,
         "notify": True,
+        "reconnect_wifi": True,
     },
     "portal": {
         "mode": "form",
@@ -61,7 +62,7 @@ def log_dir() -> Path:
 def _merge(base: dict, over: dict) -> dict:
     out = copy.deepcopy(base)
     for k, v in over.items():
-        if isinstance(v, dict) and isinstance(out.get(k), dict) and k != "extra_fields":
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
             out[k] = _merge(out[k], v)
         else:
             out[k] = v

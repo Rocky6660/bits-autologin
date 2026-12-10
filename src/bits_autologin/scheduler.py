@@ -9,8 +9,6 @@ import tempfile
 from importlib import resources
 from pathlib import Path
 
-from . import config
-
 TASK_NAME = "bits-autologin"
 LABEL = "com.bits.autologin"
 

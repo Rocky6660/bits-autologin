@@ -85,15 +85,15 @@ def _curl(method: str, url: str, verify: bool, data: dict | None = None) -> Simp
     cmd = [CURL, "-sS", "-L", "--max-time", str(TIMEOUT), "-A", UA, "-w", _MARK + "%{url_effective}"]
     if not verify:
         cmd.append("-k")
-    body = None
+    body = ""
     if data is not None:
         body = urlencode(data)
-        cmd += ["--data-binary", "@-", "-H", "Content-Type: application/x-www-form-urlencoded"]
+        cmd += ["--data-binary", "@-"]  # curl sets the form-urlencoded Content-Type itself
         if method == "GET":
             cmd.append("-G")
     cmd.append(url)
     kw = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
-    r = subprocess.run(cmd, input=body or "", capture_output=True, text=True, encoding="utf-8",
+    r = subprocess.run(cmd, input=body, capture_output=True, text=True, encoding="utf-8",
                        errors="replace", timeout=TIMEOUT + 5, **kw)
     if r.returncode != 0:
         raise requests.ConnectionError(f"curl exit {r.returncode}")
