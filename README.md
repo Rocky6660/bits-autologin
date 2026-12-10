@@ -66,7 +66,9 @@ Every 2 s (a tiny HTTP request), and on logon, unlock, wake and network change:
 3. Otherwise load the portal login page, copy its hidden form fields (FortiGate's per-session `magic` token), add your username and password, and submit.
 4. Check connectivity again and log the result.
 
-After 3 *rejected* logins in a row (e.g. a changed password) it waits 10 minutes so your account doesn't get locked, and notifies you. Anything else (the portal being slow to respond, or the firewall taking a few seconds to open after a successful login) is retried within seconds, never paused.
+After 3 *rejected* logins in a row (e.g. a changed password) it waits 10 minutes so your account doesn't get locked, and notifies you. Anything else (the portal being slow to respond, or the firewall taking a few seconds to open after a successful login) is simply retried every 2 s, never paused.
+
+On Windows the task also has a 1-minute watchdog trigger: if the loop is ever killed, it is back within a minute. It starts the moment you sign in.
 
 You get a desktop notification each time it logs you back in (turn it off with `notify = false` under `[network]`). Routine checks aren't logged; `status` shows a heartbeat ("last check 1s ago") so you can see it's alive. It runs as an OS background task, independent of any terminal or app.
 

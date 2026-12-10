@@ -88,6 +88,43 @@ class TestForm(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("unreachable", why)
 
+    def test_same_portal(self):
+        with mock.patch("socket.gethostbyname", return_value="172.24.3.254"):
+            self.assertTrue(portal.same_portal("https://fw.example:8090/fgtauth?1", "http://fw.example:1000/login?"))
+            self.assertTrue(portal.same_portal("https://172.24.3.254:1000/fgtauth?1", "http://fw.example:1000/login?"))
+            self.assertFalse(portal.same_portal("https://evil.example/fgtauth?1", "http://fw.example:1000/login?"))
+
+    def test_uses_captive_redirect_first(self):
+        seen = []
+
+        def fake(self_, method, url, **kw):
+            seen.append(url)
+            if "fgtauth" in url and method == "GET":
+                return resp(FORM, url)
+            return resp(OK, url)
+
+        with mock.patch.object(requests.Session, "request", fake):
+            ok, _ = portal.login(cfg(), "u", "p", redirect="https://fw.example:8090/fgtauth?zz")
+        self.assertTrue(ok)
+        self.assertEqual(seen[0], "https://fw.example:8090/fgtauth?zz")  # skipped the /login? hop
+
+    def test_ignores_foreign_redirect(self):
+        seen = []
+
+        def fake(self_, method, url, **kw):
+            seen.append(url)
+            if url.endswith("/login?"):
+                return resp(REDIRECT, url)
+            if "fgtauth" in url:
+                return resp(FORM, url)
+            return resp(OK, url)
+
+        with mock.patch.object(requests.Session, "request", fake), \
+             mock.patch("socket.gethostbyname", return_value="10.9.9.9"):
+            ok, _ = portal.login(cfg(), "u", "p", redirect="https://evil.example/fgtauth?zz")
+        self.assertTrue(ok)
+        self.assertFalse(any("evil" in u for u in seen))  # credentials never go to the rogue host
+
     def test_ip_fallback(self):
         with mock.patch("socket.gethostbyname", return_value="10.0.0.1"):
             self.assertEqual(portal._ip_fallback("https://fw.example:1000/x?y"), "https://10.0.0.1:1000/x?y")

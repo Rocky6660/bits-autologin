@@ -86,6 +86,7 @@ def check_once(cfg: dict, force: bool = False) -> tuple[str, bool, bool]:
         _save_state(last_error="no credentials in keychain")
         return "no credentials: run `bits-autologin setup`", False, False
 
+    t0 = time.monotonic()
     accepted, why = portal.login(cfg, user, pw, redirect)
     del pw
     now_online = online
@@ -101,7 +102,7 @@ def check_once(cfg: dict, force: bool = False) -> tuple[str, bool, bool]:
     ok = accepted and now_online if online else now_online
     strike = not accepted and _is_rejection(why)
     if ok:
-        result = f"success ({why}) as {config.mask(user)}"
+        result = f"success in {time.monotonic() - t0:.1f}s ({why}) as {config.mask(user)}"
     elif accepted:
         result = f"portal accepted, internet not back yet; retrying ({why}) as {config.mask(user)}"
     else:
@@ -120,7 +121,6 @@ def run_forever() -> None:
     setup_logging()
     log.info("- | - | start | pid daemon started")
     strikes = 0     # portal rejections in a row (wrong password etc.)
-    transient = 0   # other failures in a row (portal unreachable, firewall slow to open)
     while True:
         cfg = config.load()  # re-read so config edits apply without a restart
         interval = max(2, int(cfg["network"]["check_interval_seconds"]))
@@ -131,11 +131,10 @@ def run_forever() -> None:
             msg, ok, strike = f"error: {type(e).__name__}", False, False
         _save_state(heartbeat=time.time(), heartbeat_msg=msg, interval=interval)  # read by `status`
         if ok:
-            strikes = transient = 0
+            strikes = 0
         elif strike:
             strikes += 1
-        else:
-            transient += 1
+        # Anything that isn't a password rejection is simply retried on the next 2 s tick.
         if strikes >= MAX_FAILS:
             # Only repeated rejections pause for 10 min, so the account doesn't get locked.
             log.info("- | - | backoff | %d rejected logins, waiting %ds", strikes, BACKOFF_SECONDS)
@@ -144,10 +143,6 @@ def run_forever() -> None:
             strikes = 0
             time.sleep(BACKOFF_SECONDS)
             continue
-        if transient:
-            # Retry fast at first (2, 4, 8 s ...), capped at 30 s, so a slow firewall or a
-            # short outage costs seconds, not minutes.
-            interval = max(interval, min(2 ** transient, 30))
         # Sleep in short steps; a big jump in wall time means the laptop slept -> check now.
         start = time.time()
         while time.time() - start < interval:

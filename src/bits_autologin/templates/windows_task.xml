@@ -4,6 +4,16 @@
     <Description>bits-autologin: re-login to BITS campus WiFi when the session expires.</Description>
   </RegistrationInfo>
   <Triggers>
+    <!-- Watchdog: every minute, forever. If the loop is already running this is a no-op
+         (IgnoreNew); if it was killed, it comes back within a minute. -->
+    <TimeTrigger>
+      <Repetition>
+        <Interval>PT1M</Interval>
+        <StopAtDurationEnd>false</StopAtDurationEnd>
+      </Repetition>
+      <StartBoundary>2026-01-01T00:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+    </TimeTrigger>
     <LogonTrigger>
       <Enabled>true</Enabled>
       <UserId>{USERID}</UserId>

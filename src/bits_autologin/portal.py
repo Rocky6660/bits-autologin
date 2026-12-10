@@ -172,19 +172,53 @@ def _login_post(s, p, username, password) -> tuple[bool, str]:
     return _judge(resp.text, p["success_markers"], p["failure_markers"])
 
 
+def same_portal(redirect: str, configured: str) -> bool:
+    """True if the captive redirect points at the configured portal host (by name or its IP).
+
+    Guards against a rogue hotspot redirecting us to some other server: credentials are
+    only ever sent to the portal host from the config.
+    """
+    rh, ch = urlsplit(redirect).hostname, urlsplit(configured).hostname
+    if not rh or not ch:
+        return False
+    if rh.lower() == ch.lower():
+        return True
+    try:
+        return rh == socket.gethostbyname(ch)
+    except OSError:
+        return False
+
+
+# Failures where nothing was submitted yet, so trying the other entry URL is safe.
+_RETRYABLE = ("no login form", "too many redirects", "portal unreachable")
+
+
+def _form_attempt(s, p, username, password, start) -> tuple[bool, str]:
+    try:
+        return _login_form(s, p, username, password, start)
+    except requests.RequestException as e:
+        return False, f"portal unreachable ({type(e).__name__})"
+
+
 def login(cfg: dict, username: str, password: str, redirect: str | None = None) -> tuple[bool, str]:
     """Return (ok, short_reason). `redirect` is the captive-portal URL seen by the connectivity check."""
     p = cfg["portal"]
     s = requests.Session()
     s.headers["User-Agent"] = UA
+    if p.get("mode", "form") == "form":
+        configured = p.get("login_page_url") or ""
+        # Fast path: the firewall's own redirect usually lands straight on the login form
+        # (the fgtauth page you see in the browser), saving a hop.
+        if redirect and configured and same_portal(redirect, configured):
+            ok, why = _form_attempt(s, p, username, password, redirect)
+            if ok or not why.startswith(_RETRYABLE):
+                return ok, why
+        if not configured:
+            return False, "portal.login_page_url not set"
+        return _form_attempt(s, p, username, password, configured)
+    if not p.get("login_url"):
+        return False, "portal.login_url not set"
     try:
-        if p.get("mode", "form") == "form":
-            start = p.get("login_page_url") or redirect
-            if not start:
-                return False, "portal.login_page_url not set"
-            return _login_form(s, p, username, password, start)
-        if not p.get("login_url"):
-            return False, "portal.login_url not set"
         return _login_post(s, p, username, password)
     except requests.RequestException as e:
         return False, f"portal unreachable ({type(e).__name__})"
