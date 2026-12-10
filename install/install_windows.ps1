@@ -26,7 +26,10 @@ if (-not $base) {
 
 # 2. Virtual env + dependencies (short path avoids Windows MAX_PATH issues)
 if (Get-ScheduledTask -TaskName "bits-autologin" -ErrorAction SilentlyContinue) {
-    schtasks /End /TN bits-autologin 2>$null | Out-Null   # release files before upgrading
+    # Disable first so the 1-minute watchdog can't restart the old code mid-upgrade;
+    # `install` below re-registers the task enabled.
+    schtasks /Change /TN bits-autologin /DISABLE 2>$null | Out-Null
+    schtasks /End /TN bits-autologin 2>$null | Out-Null
 }
 New-Item -ItemType Directory -Force $home_ | Out-Null
 if (-not (Test-Path $py)) {

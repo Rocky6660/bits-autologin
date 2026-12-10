@@ -134,6 +134,7 @@ def run_forever() -> None:
     log.info("- | - | start | pid daemon started")
     strikes = 0     # portal rejections in a row (wrong password etc.)
     while True:
+        cycle_start = time.time()  # interval is measured start-to-start, not after the check
         cfg = config.load()  # re-read so config edits apply without a restart
         interval = max(1, int(cfg["network"]["check_interval_seconds"]))
         try:
@@ -156,10 +157,13 @@ def run_forever() -> None:
             strikes = 0
             time.sleep(BACKOFF_SECONDS)
             continue
-        # Sleep in short steps; a big jump in wall time means the laptop slept -> check now.
-        start = time.time()
-        while time.time() - start < interval:
+        # Sleep in short steps until the next tick; a big jump in wall time means the
+        # laptop slept -> check now.
+        while True:
+            remaining = cycle_start + interval - time.time()
+            if remaining <= 0:
+                break
             before = time.time()
-            time.sleep(1)
+            time.sleep(min(1.0, remaining))
             if time.time() - before > 10:
                 break
