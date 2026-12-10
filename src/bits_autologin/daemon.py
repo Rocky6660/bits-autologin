@@ -123,7 +123,7 @@ def run_forever() -> None:
     strikes = 0     # portal rejections in a row (wrong password etc.)
     while True:
         cfg = config.load()  # re-read so config edits apply without a restart
-        interval = max(2, int(cfg["network"]["check_interval_seconds"]))
+        interval = max(1, int(cfg["network"]["check_interval_seconds"]))
         try:
             msg, ok, strike = check_once(cfg)
         except Exception as e:  # never die; the scheduler would just restart us anyway
@@ -134,7 +134,7 @@ def run_forever() -> None:
             strikes = 0
         elif strike:
             strikes += 1
-        # Anything that isn't a password rejection is simply retried on the next 2 s tick.
+        # Anything that isn't a password rejection is simply retried on the next tick.
         if strikes >= MAX_FAILS:
             # Only repeated rejections pause for 10 min, so the account doesn't get locked.
             log.info("- | - | backoff | %d rejected logins, waiting %ds", strikes, BACKOFF_SECONDS)

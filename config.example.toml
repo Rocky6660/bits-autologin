@@ -6,7 +6,7 @@
 
 [network]
 ssids = ["BITS-STUDENT", "BITS-STAFF", "BITS-WIFI"]   # empty list = run on any network
-check_interval_seconds = 2     # a 204 check is a tiny request; 2 s means ~2-3 s downtime
+check_interval_seconds = 1     # a 204 check is a tiny request; 1 s means ~1-1.5 s downtime
 notify = true                  # desktop notification when it logs you back in
 
 [portal]

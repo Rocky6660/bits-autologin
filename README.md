@@ -2,7 +2,7 @@
 
 Silent auto re-login for the **BITS Pilani campus WiFi** captive portal.
 
-The campus firewall ends your session every ~4 hours and makes you log in again. This tool notices within ~2 seconds, logs you back in, and shows a desktop notification. You enter your password **once**, at setup, and it goes into your OS keychain. Nothing else stores it.
+The campus firewall ends your session every ~4 hours and makes you log in again. This tool notices within ~1 second, logs you back in, and shows a desktop notification. You enter your password **once**, at setup, and it goes into your OS keychain. Nothing else stores it.
 
 - Windows and macOS (Linux: `run` works, no auto-start installer yet)
 - No UI. Starts at logon, on unlock, on wake and when the network changes
@@ -59,14 +59,14 @@ macOS `~/Library/Application\ Support/bits-autologin/venv/bin/python -m bits_aut
 
 ## How it works
 
-Every 2 s (a tiny HTTP request), and on logon, unlock, wake and network change:
+Every 1 s (a tiny HTTP request), and on logon, unlock, wake and network change:
 
 1. Is the WiFi SSID one of `BITS-STUDENT`, `BITS-STAFF`, `BITS-WIFI`? If not, do nothing.
 2. `GET http://connectivitycheck.gstatic.com/generate_204`. A `204` means online, so do nothing.
 3. Otherwise load the portal login page, copy its hidden form fields (FortiGate's per-session `magic` token), add your username and password, and submit.
 4. Check connectivity again and log the result.
 
-After 3 *rejected* logins in a row (e.g. a changed password) it waits 10 minutes so your account doesn't get locked, and notifies you. Anything else (the portal being slow to respond, or the firewall taking a few seconds to open after a successful login) is simply retried every 2 s, never paused.
+After 3 *rejected* logins in a row (e.g. a changed password) it waits 10 minutes so your account doesn't get locked, and notifies you. Anything else (the portal being slow to respond, or the firewall taking a few seconds to open after a successful login) is simply retried every second, never paused.
 
 On Windows the task also has a 1-minute watchdog trigger: if the loop is ever killed, it is back within a minute. It starts the moment you sign in.
 
@@ -84,7 +84,7 @@ You get a desktop notification each time it logs you back in (turn it off with `
 See [`config.example.toml`](config.example.toml) for every option. The usual edits:
 
 - `network.ssids`: add your hostel's SSID if it's different (an empty list means "any network")
-- `network.check_interval_seconds` (default 2), `network.notify`
+- `network.check_interval_seconds` (default 1), `network.notify`
 
 Changes apply on the next check, with no restart needed.
 
