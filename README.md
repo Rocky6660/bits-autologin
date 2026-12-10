@@ -114,7 +114,7 @@ The password and request bodies are never logged, and the BITS ID is masked.
 Every single check also goes to `bits-autologin-checks.log` in the same folder (one line per second, about the last 8 hours), so you can watch it working live:
 
 ```powershell
-Get-Content "$env:APPDATAits-autologin\logsits-autologin-checks.log" -Wait -Tail 20
+Get-Content "$env:APPDATA\bits-autologin\logs\bits-autologin-checks.log" -Wait -Tail 20
 ```
 
 ## Security
