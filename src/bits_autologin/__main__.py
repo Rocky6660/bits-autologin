@@ -42,7 +42,7 @@ def cmd_setup(args) -> int:
 
 def cmd_once(args) -> int:
     daemon.setup_logging()
-    msg, ok = daemon.check_once(config.load(), force=args.test)
+    msg, ok, _ = daemon.check_once(config.load(), force=args.test)
     _out(("✅ " if ok else "❌ ") + msg)
     return 0 if ok else 1
 

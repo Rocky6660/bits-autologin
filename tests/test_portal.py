@@ -129,8 +129,9 @@ class TestDaemon(unittest.TestCase):
              mock.patch("bits_autologin.network.check_online", side_effect=lambda: next(seq, (online_seq[-1], None))), \
              mock.patch("bits_autologin.creds.get_password", return_value=pw), \
              mock.patch("bits_autologin.portal.login", return_value=login) as lg, \
-             mock.patch("time.sleep"):
-            msg, ok = daemon.check_once(c)
+             mock.patch("time.sleep"), \
+             mock.patch("time.time", side_effect=__import__("itertools").count(0, 1)):
+            msg, ok, self.strike = daemon.check_once(c)
         return msg, ok, lg
 
     def test_off_campus(self):
@@ -151,9 +152,28 @@ class TestDaemon(unittest.TestCase):
         self.assertIsNotNone(daemon.load_state()["last_login"])
         self.notify.assert_called_once()
 
-    def test_login_fails(self):
-        _, ok, _ = self._check(online_seq=(False, False), login=(False, "Authentication failed"))
+    def test_wrong_password_is_a_strike(self):
+        _, ok, _ = self._check(online_seq=(False, False), login=(False, "portal said: Authentication failed"))
         self.assertFalse(ok)
+        self.assertTrue(self.strike)
+
+    def test_accepted_but_firewall_slow_is_not_a_strike(self):
+        # Yesterday's bug: the portal said yes but the internet took a few seconds to
+        # come back; that must never count toward the 10-minute lockout pause.
+        msg, ok, _ = self._check(online_seq=(False, False), login=(True, "matched 'keepalive'"))
+        self.assertFalse(ok)
+        self.assertFalse(self.strike)
+        self.assertIn("portal accepted", msg)
+
+    def test_waits_for_firewall_to_open(self):
+        # Offline before, still offline on the first few checks, then online: success.
+        _, ok, _ = self._check(online_seq=(False, False, False, False, True), login=(True, "matched 'keepalive'"))
+        self.assertTrue(ok)
+
+    def test_unreachable_portal_is_not_a_strike(self):
+        _, ok, _ = self._check(online_seq=(False, False), login=(False, "portal unreachable (ConnectionError)"))
+        self.assertFalse(ok)
+        self.assertFalse(self.strike)
 
     def test_no_creds(self):
         _, ok, lg = self._check(pw=None)
@@ -171,12 +191,34 @@ class TestDaemon(unittest.TestCase):
             if s == daemon.BACKOFF_SECONDS:
                 raise Stop
 
-        with mock.patch("bits_autologin.daemon.check_once", return_value=("fail", False)) as co, \
+        with mock.patch("bits_autologin.daemon.check_once", return_value=("fail", False, True)) as co, \
              mock.patch("time.sleep", side_effect=fake_sleep), \
              mock.patch("time.time", side_effect=__import__("itertools").count(0, 100)):
             with self.assertRaises(Stop):
                 daemon.run_forever()
         self.assertEqual(co.call_count, daemon.MAX_FAILS)
+
+    def test_transient_failures_never_pause_10_min(self):
+        calls = []
+
+        class Stop(BaseException):  # BaseException: the daemon's `except Exception` must not swallow it
+            pass
+
+        def fake_sleep(s):
+            if s == daemon.BACKOFF_SECONDS:
+                raise AssertionError("10-minute pause triggered by non-rejection failures")
+
+        def fake_check(cfg):
+            calls.append(1)
+            if len(calls) > 8:
+                raise Stop
+            return "portal accepted, internet not back yet", False, False
+
+        with mock.patch("bits_autologin.daemon.check_once", side_effect=fake_check), \
+             mock.patch("time.sleep", side_effect=fake_sleep), \
+             mock.patch("time.time", side_effect=__import__("itertools").count(0, 100)):
+            with self.assertRaises(Stop):
+                daemon.run_forever()
 
     def test_log_has_no_password(self):
         daemon.setup_logging()
